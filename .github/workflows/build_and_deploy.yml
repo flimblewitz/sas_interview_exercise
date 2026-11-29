@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       customer_name:
-        description: Customer to deploy (release runs deploy all customers)
+        description: Run for just one customer
         type: choice
         required: true
         options:
@@ -35,6 +35,8 @@ jobs:
             aws_account_id: "111111111111"
             public_address: customer1.example.com
             acm_certificate_arn: arn:aws:acm:us-east-1:111111111111:certificate/REPLACE-WITH-CUSTOMER1-CERTIFICATE-ID
+            api_address: api.customer1.internal
+            api_port: "3000"
 
     steps:
       - name: Check out repository
@@ -60,7 +62,12 @@ jobs:
           IMAGE_TAG: ${{ steps.image-tag.outputs.image_tag }}
         run: |
           image_uri="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${CUSTOMER_AWS_ACCOUNT_ID}/nginx:${IMAGE_TAG}"
-          docker build --file nginx-webserver/Dockerfile --tag "$image_uri" nginx-webserver
+          mkdir -p nginx-webserver/website
+          aws s3 sync "s3://${CUSTOMER_AWS_ACCOUNT_ID}_flandis_webserver/" nginx-webserver/website/
+          docker build \
+            --file nginx-webserver/Dockerfile \
+            --tag "$image_uri" \
+            nginx-webserver
           docker push "$image_uri"
 
       - name: Assume customer AWS role
@@ -76,6 +83,8 @@ jobs:
           CUSTOMER_AWS_ACCOUNT_ID: ${{ matrix.customer.aws_account_id }}
           PUBLIC_ADDRESS: ${{ matrix.customer.public_address }}
           ACM_CERTIFICATE_ARN: ${{ matrix.customer.acm_certificate_arn }}
+          API_ADDRESS: ${{ matrix.customer.api_address }}
+          API_PORT: ${{ matrix.customer.api_port }}
           IMAGE_TAG: ${{ steps.image-tag.outputs.image_tag }}
         run: |
           aws cloudformation deploy \
@@ -85,5 +94,7 @@ jobs:
             --parameter-overrides \
               "ACMCertificateARN=${ACM_CERTIFICATE_ARN}" \
               "PublicAddress=${PUBLIC_ADDRESS}" \
+              "APIAddress=${API_ADDRESS}" \
+              "APIPort=${API_PORT}" \
               "ECRRepositoryName=${CUSTOMER_AWS_ACCOUNT_ID}/nginx" \
               "ECRImageTag=${IMAGE_TAG}"

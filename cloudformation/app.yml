@@ -20,6 +20,13 @@ Parameters:
     MaxValue: 14
   PublicAddress:
     Type: String
+  APIAddress:
+    Type: String
+    AllowedPattern: '^[A-Za-z0-9.-]+$'
+  APIPort:
+    Type: Number
+    MinValue: 1
+    MaxValue: 65535
   ECRRepositoryName:
     Type: String
     Default: thespian
@@ -349,6 +356,11 @@ Resources:
       ContainerDefinitions:
         - Name: !Ref ECSServiceName
           Image: !Sub '${ECRRepositoryAccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/${ECRRepositoryName}:${ECRImageTag}'
+          Environment:
+            - Name: API_ADDRESS
+              Value: !Ref APIAddress
+            - Name: API_PORT
+              Value: !Ref APIPort
           # https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-properties-ecs-taskdefinition-containerdefinition.html#cfn-ecs-taskdefinition-containerdefinition-portmappings
           PortMappings:
             - ContainerPort: !Ref ServicePort
@@ -400,13 +412,8 @@ Resources:
         - Description: HTTP traffic from ALB
           SourceSecurityGroupId: !Ref ALBSecurityGroup
           IpProtocol: tcp
-          FromPort: 80
-          ToPort: 80
-        - Description: ECS port traffic from ALB (needed for ELB Target Group health checks)
-          SourceSecurityGroupId: !Ref ALBSecurityGroup
-          IpProtocol: tcp
-          FromPort: 32768
-          ToPort: 65535
+          FromPort: !Ref ServicePort
+          ToPort: !Ref ServicePort
       Tags:
         - Key: Name
           Value: !Ref AWS::StackName

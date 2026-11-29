@@ -10,11 +10,16 @@ The placeholder ID of the AWS account used by this pipeline is `123456789012`.
 
 The pipeline supports a single app which is deployed to an AWS account for each customer.
 
+Each customer will only have one webserver backend API, which will be proxied to via the `/api` path prefix at their website's address.
+
+Each customer must create the certificate for their website in AWS ACM.
+
 # Customer burden
 All the customer has to do is:
 - upload/create a certificate for their website in AWS ACM
 - create the [customer.yml](cloudformation/customer.yml) stack
-- put their desired webserver files in the bucket created by the aforementioned stack which will be named `${CustomerAwsAccountId}_flandis_webserver`
+- put their desired website files in the bucket created by the aforementioned stack which will be named `${CustomerAwsAccountId}_flandis_webserver`
+- share the address and port for their webserver backend API 
 - share their AWS account ID and AWS ACM certificate ARN
 
 # How it works
@@ -38,6 +43,10 @@ While the subsequent outcome of CloudFormation isn't accessible for us to witnes
 
 # Compromises and further considerations
 The pipeline only supports the `us-east-1` AWS region. It could be extended to support other AWS regions by adding that to the per-customer information tracked in [build_and_deploy.yml](.github/workflows/build_and_deploy.yml) and modifying the cloudformation deployment step accordingly.
+
+While the Github Actions workflow can be manually triggered on demand for any customer, if a customer wants to make frequent updates to their website, it could quickly become painful to have to subsequently manually trigger a build and deployment each time due to how the pipeline builds per-customer nginx images with static files. A possible improvement would be to use a more advanced nginx configuration that simply proxies to S3 akin to https://blog.nginx.org/blog/using-nginx-as-object-storage-gateway, but this complicates the setup and increases maintenance burden because it requires the introduction of AWS keys.
+
+I only permitted one webserver backend API for each customer because it allows for the nginx config template and corresponding ECS Task Definition configuration to both be concise.
 
 It's always important to constrain permissions to only what is absolutely necessary. This is even more important for a SaaS design like this since a customer is trusting us to make responsibly limited use of their own AWS account. However, for the sake of increased legibility and time constraints (realistically, trial and error experimentation is often required to identify the full set of necessary permissions), I didn't constrain the IAM permissions in this exercise accordingly.
 
