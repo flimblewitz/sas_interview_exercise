@@ -1,0 +1,44 @@
+AWSTemplateFormatVersion: 2010-09-09
+Description: a role that each customer puts in their aws account which can be assumed by the pipeline and which has permission to create the app's resources
+
+Resources:
+
+  DeploymentRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: flandis_customer_role
+      AssumeRolePolicyDocument:
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: arn:aws:iam::123456789012:role/flandis_github_actions
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: DeployApp
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              # realistically, this should be narrowed down to only the exact permissions needed to actually manage the deployed app's resources
+              - Effect: Allow
+                Action: '*'
+                Resource: '*'
+
+  WebServerS3Bucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub ${AWS::AccountId}_flandis_webserver
+
+  WebServerS3BucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref WebServerS3Bucket
+      PolicyDocument:
+        Version: 2012-10-17
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: arn:aws:iam::123456789012:role/flandis_github_actions
+            Action:
+              - s3:GetObject
+              - s3:ListBucket
+            Resource: !Sub ${WebServerS3Bucket.Arn}*

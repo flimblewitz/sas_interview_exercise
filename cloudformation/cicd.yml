@@ -1,0 +1,120 @@
+AWSTemplateFormatVersion: 2010-09-09
+Description: resources required for github actions to upload ECR images to an aws account, deploy corresponding cloudformation stacks to customer accounts, and one SNS topic that can receive corresponding cloudformation events from those accounts. Heavily based on https://aws.amazon.com/blogs/security/use-iam-roles-to-connect-github-actions-to-actions-in-aws/
+Transform: AWS::LanguageExtensions
+
+Mappings:
+  ForEachIdentifierLists:
+    Customer:
+      Names:
+        - Customer1
+  Customer:
+    Customer1:
+      AwsAccountId: 111111111111
+
+Resources:
+
+  GithubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Properties:
+      ClientIdList:
+        - sts.amazonaws.com
+      Url: https://token.actions.githubusercontent.com
+
+  GithubActionsRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: flandis_github_actions
+      AssumeRolePolicyDocument:
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Ref GithubOidcProvider
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringLike:
+                token.actions.githubusercontent.com:sub: repo:flimblewitz/sas_interview_exercise:*
+      Policies:
+        - PolicyName: AuthorizeToECR
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - ecr:GetAuthorizationToken
+                Resource: '*'
+
+  # this could be subscribed to by some reporting mechanism that notifies of deployment failures for customers
+  CloudFormationUpdatesTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: pipeline_cfn_updates
+
+  'Fn::ForEach::Customer':
+    - CustomerName
+    - !FindInMap [ForEachIdentifierLists, Customer, Names]
+    - '${CustomerName}NginxEcrRepository':
+        Type: AWS::ECR::Repository
+        Properties:
+          EmptyOnDelete: true
+          RepositoryName: !Sub
+            - ${CustomerAwsAccountId}/nginx
+            - CustomerAwsAccountId: !FindInMap [Customer, !Ref CustomerName, AwsAccountId]
+          RepositoryPolicyText:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: AllowCustomerRoleToPullImages
+                Effect: Allow
+                Principal:
+                  AWS: !Sub
+                    - 'arn:aws:iam::${CustomerAwsAccountId}:role/flandis_customer_role'
+                    - CustomerAwsAccountId: !FindInMap [Customer, !Ref CustomerName, AwsAccountId]
+                Action:
+                  - ecr:BatchCheckLayerAvailability
+                  - ecr:GetDownloadUrlForLayer
+                  - ecr:BatchGetImage
+      '${CustomerName}GithubActionsRolePolicy':
+        Type: AWS::IAM::Policy
+        Properties:
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  # this should realistically be narrowed down to only the necessary set of permissions for uploading an image
+                  - ecr:*
+                Resource: !Sub
+                  - 'arn:aws:ecr:${AWS::Region}:${AWS::AccountId}:repository/${CustomerAwsAccountId}/nginx'
+                  - CustomerAwsAccountId: !FindInMap [Customer, !Ref CustomerName, AwsAccountId]
+              - Effect: Allow
+                Action:
+                  - sts:AssumeRole
+                Resource: !Sub
+                  - arn:aws:iam::${CustomerAwsAccountId}:role/flandis_customer_role
+                  - CustomerAwsAccountId: !FindInMap [Customer, !Ref CustomerName, AwsAccountId]
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:ListBucket
+                Resource: !Sub
+                  - arn:aws:s3:::${CustomerAwsAccountId}_flandis_webserver*
+                  - CustomerAwsAccountId: !FindInMap [Customer, !Ref CustomerName, AwsAccountId]
+          PolicyName: !Sub BuildForAndDeployToCustomer${CustomerName}
+          Roles: 
+            - !Ref GithubActionsRole
+      '${CustomerName}CloudFormationUpdatesTopicPolicy':
+        Type: AWS::SNS::TopicPolicy
+        Properties:
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Principal:
+                  Service: cloudformation.amazonaws.com
+                Action: sns:Publish
+                Resource: !Ref CloudFormationUpdatesTopic 
+                Condition:
+                  StringEquals:
+                    aws:SourceAccount: !FindInMap [Customer, !Ref CustomerName, AwsAccountId]
+          Topics: 
+            - !Ref CloudFormationUpdatesTopic
+

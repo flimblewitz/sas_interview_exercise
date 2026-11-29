@@ -1,0 +1,89 @@
+name: Build and deploy customer webservers
+
+on:
+  release:
+    types: [published]
+  # for manually triggering the workflow for a specific customer
+  workflow_dispatch:
+    inputs:
+      customer_name:
+        description: Customer to deploy (release runs deploy all customers)
+        type: choice
+        required: true
+        options:
+          - Customer1
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  AWS_REGION: us-east-1
+  AWS_ACCOUNT_ID: "123456789012"
+
+jobs:
+  deploy:
+    name: Deploy ${{ matrix.customer.name }}
+    if: github.event_name != 'workflow_dispatch' || matrix.customer.name == inputs.customer_name
+    runs-on: ubuntu-latest
+    strategy:
+      # if one job fails, it shouldn't cause the others to fail too, because a job will fail if something is misconfigured in the corresponding customer's AWS account
+      fail-fast: false
+      matrix:
+        customer:
+          - name: Customer1
+            aws_account_id: "111111111111"
+            public_address: customer1.example.com
+            acm_certificate_arn: arn:aws:acm:us-east-1:111111111111:certificate/REPLACE-WITH-CUSTOMER1-CERTIFICATE-ID
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Assume pipeline AWS role
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::${{ env.AWS_ACCOUNT_ID }}:role/flandis_github_actions
+          role-session-name: github-release-deploy
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Authenticate to ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Generate image tag
+        id: image-tag
+        run: echo "image_tag=$(date -u +%Y%m%d%_H%M%S)" >> "$GITHUB_OUTPUT"
+
+      - name: Build and publish customer image
+        env:
+          CUSTOMER_AWS_ACCOUNT_ID: ${{ matrix.customer.aws_account_id }}
+          IMAGE_TAG: ${{ steps.image-tag.outputs.image_tag }}
+        run: |
+          image_uri="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${CUSTOMER_AWS_ACCOUNT_ID}/nginx:${IMAGE_TAG}"
+          docker build --file nginx-webserver/Dockerfile --tag "$image_uri" nginx-webserver
+          docker push "$image_uri"
+
+      - name: Assume customer AWS role
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::${{ matrix.customer.aws_account_id }}:role/flandis_customer_role
+          role-chaining: true
+          role-session-name: github-customer-deploy
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Create or update customer stack
+        env:
+          CUSTOMER_AWS_ACCOUNT_ID: ${{ matrix.customer.aws_account_id }}
+          PUBLIC_ADDRESS: ${{ matrix.customer.public_address }}
+          ACM_CERTIFICATE_ARN: ${{ matrix.customer.acm_certificate_arn }}
+          IMAGE_TAG: ${{ steps.image-tag.outputs.image_tag }}
+        run: |
+          aws cloudformation deploy \
+            --template-file cloudformation/app.yml \
+            --stack-name flandis_webserver \
+            --capabilities CAPABILITY_IAM \
+            --parameter-overrides \
+              "ACMCertificateARN=${ACM_CERTIFICATE_ARN}" \
+              "PublicAddress=${PUBLIC_ADDRESS}" \
+              "ECRRepositoryName=${CUSTOMER_AWS_ACCOUNT_ID}/nginx" \
+              "ECRImageTag=${IMAGE_TAG}"
