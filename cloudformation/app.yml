@@ -153,6 +153,20 @@ Resources:
       RouteTableId: !Ref PublicSubnet1RouteTable
       SubnetId: !Ref PublicSubnet1
 
+  PublicSubnet1NATElasticIP:
+    Type: AWS::EC2::EIP
+    Properties:
+      Domain: vpc
+
+  PublicSubnet1NAT:
+    Type: AWS::EC2::NatGateway
+    Properties:
+      AllocationId: !GetAtt PublicSubnet1NATElasticIP.AllocationId
+      SubnetId: !Ref PublicSubnet1
+      Tags:
+        - Key: Name
+          Value: !Sub '${AWS::StackName} Public Subnet 1'
+
   PrivateSubnet1:
     Type: AWS::EC2::Subnet
     Properties:
@@ -172,6 +186,13 @@ Resources:
       Tags:
         - Key: Name
           Value: !Sub '${AWS::StackName} Private Subnet 1'
+
+  PrivateSubnet1NATRoute:
+    Type: AWS::EC2::Route
+    Properties:
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref PublicSubnet1NAT
+      RouteTableId: !Ref PrivateSubnet1RouteTable
 
   PrivateSubnet1RouteTableAssociation:
     Type: AWS::EC2::SubnetRouteTableAssociation
@@ -244,6 +265,20 @@ Resources:
       RouteTableId: !Ref PublicSubnet2RouteTable
       SubnetId: !Ref PublicSubnet2
 
+  PublicSubnet2NATElasticIP:
+    Type: AWS::EC2::EIP
+    Properties:
+      Domain: vpc
+
+  PublicSubnet2NAT:
+    Type: AWS::EC2::NatGateway
+    Properties:
+      AllocationId: !GetAtt PublicSubnet2NATElasticIP.AllocationId
+      SubnetId: !Ref PublicSubnet2
+      Tags:
+        - Key: Name
+          Value: !Sub '${AWS::StackName} Public Subnet 1'
+
   PrivateSubnet2:
     Type: AWS::EC2::Subnet
     Properties:
@@ -263,6 +298,13 @@ Resources:
       Tags:
         - Key: Name
           Value: !Sub '${AWS::StackName} Private Subnet 2'
+
+  PrivateSubnet2NATRoute:
+    Type: AWS::EC2::Route
+    Properties:
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref PublicSubnet2NAT
+      RouteTableId: !Ref PrivateSubnet2RouteTable
 
   PrivateSubnet2RouteTableAssociation:
     Type: AWS::EC2::SubnetRouteTableAssociation
