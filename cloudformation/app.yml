@@ -48,6 +48,9 @@ Parameters:
     Default: '123456789012'
     AllowedValues:
       - '123456789012'
+  Route53HostedZoneId:
+    Type: String
+    MinLength: 1
 
 Resources:
   ########################################################################
@@ -490,7 +493,7 @@ Resources:
         - Key: deregistration_delay.timeout_seconds
           Value: '60'
         - Key: load_balancing.algorithm.type
-          Value: rount_robin
+          Value: round_robin
       TargetType: ip
       UnhealthyThresholdCount: 3
       VpcId: !Ref VPC
@@ -513,17 +516,12 @@ Resources:
   # Route53-related resources
   ########################################################################
 
-  Route53HostedZone:
-    Type: AWS::Route53::HostedZone
-    Properties: 
-      Name: !Ref PublicAddress
-
   Route53RecordSet:
     Type: AWS::Route53::RecordSet
     DependsOn: ECSService
     Properties:
       Name: !Ref PublicAddress
-      HostedZoneId: !Ref Route53HostedZone
+      HostedZoneId: !Ref Route53HostedZoneId
       Type: A
       AliasTarget:
         DNSName: !GetAtt ALB.DNSName

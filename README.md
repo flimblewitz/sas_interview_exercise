@@ -24,6 +24,7 @@ Each customer must create the certificate for their website in AWS ACM.
 # Customer setup
 The customer must:
 - share their AWS account ID
+- create a Route 53 Hosted Zone and share its ID
 - upload/create a certificate for their website in AWS ACM and share its ARN
 - create the [customer.yml](cloudformation/customer.yml) stack
 - put their desired website files in the bucket named `${CustomerAwsAccountId}_flandis_webserver`, which is created by the aforementioned stack
