@@ -87,7 +87,7 @@ jobs:
           API_ADDRESS: ${{ matrix.customer.api_address }}
           API_PORT: ${{ matrix.customer.api_port }}
           IMAGE_TAG: ${{ steps.image-tag.outputs.image_tag }}
-          ROUTE53_HOSTED_ZONE_ID: ${{ steps.image-tag.outputs.route53_hosted_zone_id }}
+          ROUTE53_HOSTED_ZONE_ID: ${{ matrix.customer.route53_hosted_zone_id }}
         run: |
           aws cloudformation deploy \
             --template-file cloudformation/app.yml \
