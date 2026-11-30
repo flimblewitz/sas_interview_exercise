@@ -33,7 +33,8 @@ The customer must:
 # Pipeline setup
 Customer information must be added to:
 - the [cicd.yml](cloudformation/cicd.yml) stack
-- the [build_and_deploy.yml](.github/workflows/build_and_deploy.yml) Github Actions file (both the recognized `workflow_dispatch` choices and the `matrix` for the job)
+- the [build_and_deploy.yml](.github/workflows/build_and_deploy.yml) Github Actions file (as a recognized `workflow_dispatch` choice)
+- the [customers.json](./customers.json) file
 
 The [cicd.yml](cloudformation/cicd.yml) stack must be deployed to a "central" AWS account.
 
@@ -52,7 +53,7 @@ Github Actions provides logs for each job, so it's always easy to see what happe
 While the subsequent outcome of CloudFormation's attempt to execute a change set isn't accessible for us to directly witness, we can leverage CloudFormation's built-in ability to publish events to an SNS topic. The Github Actions workflow uses an SNS topic defined in the [cicd.yml](cloudformation/cicd.yml) stack for this purpose. Any log backend or reporting mechanism could be subscribed to that SNS topic.
 
 # Compromises and further considerations
-The pipeline only supports the `us-east-1` AWS region. It could be extended to support other AWS regions by adding that to the per-customer information tracked in [build_and_deploy.yml](.github/workflows/build_and_deploy.yml) and modifying the cloudformation deployment step accordingly.
+The pipeline only supports the `us-east-1` AWS region. It could be extended to support other AWS regions by adding that to the per-customer information tracked in [customers.json](./customers.json) and modifying the cloudformation deployment step of the Github Actions job accordingly.
 
 While the Github Actions workflow can be manually triggered on demand for any customer, if a customer wants to make frequent updates to their website, it could quickly become painful to have to subsequently manually trigger a build and deployment each time due to how the pipeline builds per-customer nginx images with static files. A possible improvement would be to use a more advanced nginx configuration that simply proxies to S3 akin to https://blog.nginx.org/blog/using-nginx-as-object-storage-gateway, but this complicates the setup and increases maintenance burden because it requires the introduction of AWS keys.
 
