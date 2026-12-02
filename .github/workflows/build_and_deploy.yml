@@ -82,11 +82,15 @@ jobs:
         env:
           CUSTOMER_AWS_ACCOUNT_ID: ${{ matrix.customer.aws_account_id }}
           IMAGE_TAG: ${{ steps.image-tag.outputs.image_tag }}
+          API_ADDRESS: ${{ matrix.customer.api_address }}
+          API_PORT: ${{ matrix.customer.api_port }}
         run: |
           image_uri="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${CUSTOMER_AWS_ACCOUNT_ID}/nginx:${IMAGE_TAG}"
           mkdir -p nginx-webserver/website
           aws s3 sync "s3://${CUSTOMER_AWS_ACCOUNT_ID}_flandis_webserver/" nginx-webserver/website/
           docker build \
+            --build-arg "API_ADDRESS=${API_ADDRESS}" \
+            --build-arg "API_PORT=${API_PORT}" \
             --file nginx-webserver/Dockerfile \
             --tag "$image_uri" \
             nginx-webserver
@@ -105,8 +109,6 @@ jobs:
           CUSTOMER_AWS_ACCOUNT_ID: ${{ matrix.customer.aws_account_id }}
           PUBLIC_ADDRESS: ${{ matrix.customer.public_address }}
           ACM_CERTIFICATE_ARN: ${{ matrix.customer.acm_certificate_arn }}
-          API_ADDRESS: ${{ matrix.customer.api_address }}
-          API_PORT: ${{ matrix.customer.api_port }}
           IMAGE_TAG: ${{ steps.image-tag.outputs.image_tag }}
           ROUTE53_HOSTED_ZONE_ID: ${{ matrix.customer.route53_hosted_zone_id }}
         run: |
@@ -117,8 +119,6 @@ jobs:
             --parameter-overrides \
               "ACMCertificateARN=${ACM_CERTIFICATE_ARN}" \
               "PublicAddress=${PUBLIC_ADDRESS}" \
-              "APIAddress=${API_ADDRESS}" \
-              "APIPort=${API_PORT}" \
               "ECRRepositoryName=${CUSTOMER_AWS_ACCOUNT_ID}/nginx" \
               "ECRImageTag=${IMAGE_TAG}" \
               "Route53HostedZoneId=${ROUTE53_HOSTED_ZONE_ID}"
