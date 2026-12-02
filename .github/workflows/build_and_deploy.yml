@@ -116,6 +116,7 @@ jobs:
             --template-file cloudformation/app.yml \
             --stack-name flandis_webserver \
             --capabilities CAPABILITY_IAM \
+            --notification-arns "arn:aws:sns:${AWS_REGION}:${AWS_ACCOUNT_ID}:pipeline_cfn_updates" \
             --parameter-overrides \
               "ACMCertificateARN=${ACM_CERTIFICATE_ARN}" \
               "PublicAddress=${PUBLIC_ADDRESS}" \
