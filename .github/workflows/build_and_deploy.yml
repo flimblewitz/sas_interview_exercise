@@ -22,7 +22,7 @@ env:
   AWS_ACCOUNT_ID: "123456789012"
 
 jobs:
-  prepare:
+  selectCustomers:
     name: Select customers
     runs-on: ubuntu-latest
     outputs:
@@ -52,13 +52,13 @@ jobs:
 
   deploy:
     name: Deploy ${{ matrix.customer.name }}
-    needs: prepare
+    needs: selectCustomers
     runs-on: ubuntu-latest
     strategy:
       # if one job fails, it shouldn't cause the others to fail too, because a job will fail if something is misconfigured in the corresponding customer's AWS account
       fail-fast: false
       matrix:
-        customer: ${{ fromJSON(needs.prepare.outputs.customers) }}
+        customer: ${{ fromJSON(needs.selectCustomers.outputs.customers) }}
 
     steps:
       - name: Check out repository
