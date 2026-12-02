@@ -22,7 +22,6 @@ Parameters:
     Type: String
   ECRRepositoryName:
     Type: String
-    Default: thespian
     MinLength: 1
   ECRImageTag:
     Type: String
